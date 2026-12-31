@@ -71,6 +71,7 @@ class DiscordActivity {
     required this.name,
     this.applicationId,
     this.type = 0,
+    this.statusDisplayType,
     this.details,
     this.state,
     this.largeImage,
@@ -82,11 +83,16 @@ class DiscordActivity {
     this.buttons = const [],
   });
 
-  /// Optional per-activity Discord Application ID (e.g. PreMiD Netflix or
-  /// Crunchyroll clientId). Falls back to the caller's default appId when null.
+  /// Optional per-activity Discord Application ID (e.g. official Crunchyroll
+  /// `981509069309354054` or Netflix `926541425682829352`). Falls back to the
+  /// caller's default appId when null.
   final String? applicationId;
   final String name;
   final int type;
+
+  /// Controls which field Discord displays as the primary status header:
+  /// `0` = name (official app header), `1` = state, `2` = details.
+  final int? statusDisplayType;
   final String? details;
   final String? state;
 
@@ -115,6 +121,7 @@ class DiscordActivity {
       'name': name,
       'type': type,
       'application_id': appId,
+      if (statusDisplayType != null) 'status_display_type': statusDisplayType,
       if (details != null) 'details': details,
       if (state != null) 'state': state,
       if (assets.isNotEmpty) 'assets': assets,

@@ -268,8 +268,6 @@ class DiscordRpc {
   }
 
   bool get privacyMode => _box.get('premidPrivacy', defaultValue: false) as bool;
-  bool get usePresenceName =>
-      _box.get('premidUsePresenceName', defaultValue: true) as bool;
   bool get showCover => _box.get('premidShowCover', defaultValue: true) as bool;
   bool get showBrowsing =>
       _box.get('premidShowBrowsing', defaultValue: true) as bool;
@@ -277,22 +275,18 @@ class DiscordRpc {
       _box.get('premidShowPaused', defaultValue: true) as bool;
   bool get showTimestamps =>
       _box.get('premidShowTimestamps', defaultValue: true) as bool;
-  bool get showSmallImages =>
-      _box.get('premidShowSmallImages', defaultValue: true) as bool;
   int get netflixLogoType =>
-      (_box.get('premidNetflixLogoType', defaultValue: 0) as int).clamp(0, 2);
+      (_box.get('premidNetflixLogoType', defaultValue: 0) as int).clamp(0, 3);
 
   /// Kept for compatibility with any existing references.
   bool get browsingShowsTitle => showBrowsing;
 
   PreMiDOptions get options => PreMiDOptions(
     privacyMode: privacyMode,
-    usePresenceName: usePresenceName,
     showCover: showCover,
     showBrowsing: showBrowsing,
     showWhenPaused: showWhenPaused,
     showTimestamps: showTimestamps,
-    showSmallImages: showSmallImages,
     netflixLogoType: netflixLogoType,
   );
 
@@ -404,19 +398,11 @@ class DiscordRpc {
       snapshot: snapshot,
       options: opts,
     );
-    final smallUrl = preMiDSmallImageUrl(snapshot, opts);
 
-    final results = await Future.wait<String?>([
-      _externalAsset(profile.clientId, largeUrl),
-      smallUrl != null
-          ? _externalAsset(profile.clientId, smallUrl)
-          : Future<String?>.value(null),
-    ]);
-    String? largeKey = results[0];
-    final smallKey = results[1];
+    String? largeKey = await _externalAsset(profile.clientId, largeUrl);
 
     // If a third-party poster URL fails external-asset proxying, fall back to
-    // the active PreMiD service logo so the activity still has rich artwork.
+    // the active official service app icon so the activity has crisp artwork.
     final fallbackUrl = profile.logoUrl(netflixLogoType: opts.netflixLogoType);
     if (largeKey == null && largeUrl != fallbackUrl) {
       largeKey = await _externalAsset(profile.clientId, fallbackUrl);
@@ -431,7 +417,6 @@ class DiscordRpc {
       snapshot: snapshot,
       options: opts,
       resolvedLargeImage: largeKey,
-      resolvedSmallImage: smallKey,
     );
     _activeSentProfile = activity == null ? null : profile;
     if (_gateway == null) {

@@ -194,13 +194,6 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
                     children: [
                       _statusRow(),
                       _switchRow(
-                        icon: Icons.badge_outlined,
-                        searchId: 'premidUsePresenceName',
-                        title: 'Show title as presence',
-                        value: _rpc.usePresenceName,
-                        preference: 'premidUsePresenceName',
-                      ),
-                      _switchRow(
                         icon: Icons.image_outlined,
                         searchId: 'premidShowCover',
                         title: 'Show cover artwork',
@@ -229,13 +222,6 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
                         preference: 'premidShowTimestamps',
                       ),
                       _switchRow(
-                        icon: Icons.play_circle_outline_rounded,
-                        searchId: 'premidShowSmallImages',
-                        title: 'Show play / pause icon',
-                        value: _rpc.showSmallImages,
-                        preference: 'premidShowSmallImages',
-                      ),
-                      _switchRow(
                         icon: Icons.visibility_off_outlined,
                         searchId: 'premidPrivacy',
                         title: 'Privacy mode',
@@ -246,7 +232,7 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
                         SettingsTile(
                           icon: Icons.style_outlined,
                           searchId: 'premidNetflixLogoType',
-                          title: 'Netflix icon style',
+                          title: 'Netflix fallback logo',
                           subtitle: _netflixLogoLabel(_rpc.netflixLogoType),
                           onTap: _pickNetflixLogo,
                         ),
@@ -258,7 +244,7 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
                   child: Text(
-                    'Zangetsu’s built-in Discord activity tracker is used only to collect what show you are playing or browsing. Direct Zangetsu Rich Presence is disabled; status is shared solely through PreMiD (${profile.appName} • ${profile.clientId}). Using a Discord user token violates Discord’s ToS — use at your own risk.',
+                    'Zangetsu’s built-in Discord activity tracker is used only to collect what show you are playing or browsing. Direct Zangetsu Rich Presence is disabled; status is shared solely with the official app header (${profile.appName} • ${profile.clientId}) and no small image. Using a Discord user token violates Discord’s ToS — use at your own risk.',
                     style: AppText.caption.copyWith(
                       color: useMobileSettings
                           ? SettingsPresentation.subtitleColor(context)
@@ -348,20 +334,22 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
   }
 
   String _netflixLogoLabel(int value) => switch (value) {
-    1 => 'Still',
-    2 => 'Still, no background',
-    _ => 'Animated',
+    1 => 'Animated',
+    2 => 'Still',
+    3 => 'Still, no background',
+    _ => 'Official Discord icon',
   };
 
   Future<void> _pickNetflixLogo() async {
-    final options = const [
-      (0, 'Animated'),
-      (1, 'Still'),
-      (2, 'Still, no background'),
+    const options = [
+      (0, 'Official Discord icon'),
+      (1, 'Animated'),
+      (2, 'Still'),
+      (3, 'Still, no background'),
     ];
     final selected = await AppDialog.show<int>(
       context,
-      title: 'Netflix icon style',
+      title: 'Netflix fallback logo',
       body: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -505,7 +493,6 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
         snapshot: sample,
         options: opts,
       ),
-      resolvedSmallImage: preMiDSmallImageUrl(sample, opts),
     );
     final brand = Color(profile.brandColorValue);
 
@@ -513,9 +500,6 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
       builder: (context) {
         final mobile = useMobileSettings;
         final scheme = Theme.of(context).colorScheme;
-        final cardBg = mobile
-            ? SettingsPresentation.cardColor(context)
-            : AppColors.settingsCard;
         final primary = mobile ? scheme.onSurface : AppColors.textPrimary;
         final secondary = mobile
             ? SettingsPresentation.subtitleColor(context)
@@ -529,7 +513,6 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
         final line2 = activity?.state;
         final largeUrl = activity?.largeImage ??
             profile.logoUrl(netflixLogoType: opts.netflixLogoType);
-        final smallUrl = activity?.smallImage;
 
         return SettingsCard(
           children: [
@@ -540,6 +523,23 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
                 children: [
                   Row(
                     children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(5),
+                        child: SizedCachedImage(
+                          imageUrl: profile.appIconUrl,
+                          cacheManager: AppImageCache.manager,
+                          width: 18,
+                          height: 18,
+                          fit: BoxFit.cover,
+                          fadeInDuration: Duration.zero,
+                          errorWidget: (_, error, stackTrace) => Container(
+                            width: 18,
+                            height: 18,
+                            color: brand,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'Watching $headerName',
@@ -547,7 +547,7 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: AppText.body.copyWith(
                             color: primary,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -561,7 +561,7 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
                           borderRadius: BorderRadius.circular(99),
                         ),
                         child: Text(
-                          profile.appName,
+                          'Official ID',
                           style: AppText.caption.copyWith(
                             color: brand,
                             fontWeight: FontWeight.w700,
@@ -575,64 +575,25 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      SizedBox(
-                        width: 84,
-                        height: 84,
-                        child: Stack(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: SizedCachedImage(
-                                imageUrl: largeUrl,
-                                cacheManager: AppImageCache.manager,
-                                width: 78,
-                                height: 78,
-                                fit: BoxFit.cover,
-                                fadeInDuration: Duration.zero,
-                                errorWidget: (_, error, stackTrace) =>
-                                    Container(
-                                      width: 78,
-                                      height: 78,
-                                      color: brand.withValues(alpha: 0.18),
-                                      alignment: Alignment.center,
-                                      child: Icon(
-                                        Icons.movie_outlined,
-                                        color: brand,
-                                      ),
-                                    ),
-                              ),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: SizedCachedImage(
+                          imageUrl: largeUrl,
+                          cacheManager: AppImageCache.manager,
+                          width: 80,
+                          height: 80,
+                          fit: BoxFit.cover,
+                          fadeInDuration: Duration.zero,
+                          errorWidget: (_, error, stackTrace) => Container(
+                            width: 80,
+                            height: 80,
+                            color: brand.withValues(alpha: 0.18),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              Icons.movie_outlined,
+                              color: brand,
                             ),
-                            if (smallUrl != null)
-                              Positioned(
-                                right: 0,
-                                bottom: 0,
-                                child: Container(
-                                  width: 26,
-                                  height: 26,
-                                  padding: const EdgeInsets.all(2),
-                                  decoration: BoxDecoration(
-                                    color: cardBg,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: ClipOval(
-                                    child: SizedCachedImage(
-                                      imageUrl: smallUrl,
-                                      cacheManager: AppImageCache.manager,
-                                      width: 22,
-                                      height: 22,
-                                      fit: BoxFit.cover,
-                                      fadeInDuration: Duration.zero,
-                                      errorWidget: (_, error, stackTrace) =>
-                                          Icon(
-                                            Icons.play_arrow_rounded,
-                                            size: 16,
-                                            color: brand,
-                                          ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
+                          ),
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -737,12 +698,23 @@ class _ProfileChip extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: brand,
-                      shape: BoxShape.circle,
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(5),
+                    child: SizedCachedImage(
+                      imageUrl: profile.appIconUrl,
+                      cacheManager: AppImageCache.manager,
+                      width: 18,
+                      height: 18,
+                      fit: BoxFit.cover,
+                      fadeInDuration: Duration.zero,
+                      errorWidget: (_, error, stackTrace) => Container(
+                        width: 18,
+                        height: 18,
+                        decoration: BoxDecoration(
+                          color: brand,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),

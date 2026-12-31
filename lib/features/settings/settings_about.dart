@@ -117,7 +117,14 @@ class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
                       _push(const HowItWorksScreen(), rowContext: rowContext),
                 ),
               ),
-              if (UpdateService.isSupported) ...[
+              if (UpdateService.appUpdatesFrozen)
+                const SettingsTile(
+                  icon: Icons.lock_outline_rounded,
+                  title: 'App updates frozen',
+                  subtitle: 'Custom build • source updates remain enabled',
+                  subtitleMaxLines: 2,
+                )
+              else if (UpdateService.isSupported) ...[
                 SettingsTile(
                   icon: Icons.system_update_rounded,
                   searchId: 'checkForUpdates',

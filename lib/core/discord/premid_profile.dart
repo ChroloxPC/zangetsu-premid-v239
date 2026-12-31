@@ -1,12 +1,19 @@
 import 'discord_presence.dart';
 
-/// PreMiD spoofing profiles backed by official `PreMiD/Activities` IDs and assets.
+/// Official brand spoofing profiles modeled after `roxy-plus-main`:
+/// - Crunchyroll uses Discord's official Crunchyroll Integration app ID
+///   (`981509069309354054`), so Discord renders the Crunchyroll header logo and
+///   brand styling directly.
+/// - Netflix uses `926541425682829352` (verified on Discord's API with the
+///   Netflix name, icon, and cover image) with the exact same payload shape.
 enum PreMiDProfile {
   netflix(
     id: 'netflix',
     appName: 'Netflix',
     clientId: '926541425682829352',
     brandColorValue: 0xFFDB0000,
+    appIconUrl:
+        'https://cdn.discordapp.com/app-icons/926541425682829352/5f0df1d2e4b78a1c8fa5eba23fda5992.png?size=512',
     stillLogoUrl: 'https://cdn.rcd.gg/PreMiD/websites/N/Netflix/assets/1.png',
     nobackLogoUrl: 'https://cdn.rcd.gg/PreMiD/websites/N/Netflix/assets/2.png',
     animatedLogoUrl:
@@ -17,14 +24,16 @@ enum PreMiDProfile {
   crunchyroll(
     id: 'crunchyroll',
     appName: 'Crunchyroll',
-    clientId: '608065709741965327',
+    clientId: '981509069309354054',
     brandColorValue: 0xFFF47521,
+    appIconUrl:
+        'https://cdn.discordapp.com/app-icons/981509069309354054/dd1e7c707eb05e410ee8462c6beccf14.png?size=512',
     stillLogoUrl:
-        'https://cdn.rcd.gg/PreMiD/websites/C/Crunchyroll/assets/logo.png',
+        'https://cdn.discordapp.com/app-icons/981509069309354054/dd1e7c707eb05e410ee8462c6beccf14.png?size=512',
     nobackLogoUrl:
-        'https://cdn.rcd.gg/PreMiD/websites/C/Crunchyroll/assets/logo.png',
+        'https://cdn.discordapp.com/app-icons/981509069309354054/dd1e7c707eb05e410ee8462c6beccf14.png?size=512',
     animatedLogoUrl:
-        'https://cdn.rcd.gg/PreMiD/websites/C/Crunchyroll/assets/logo.png',
+        'https://cdn.discordapp.com/app-icons/981509069309354054/dd1e7c707eb05e410ee8462c6beccf14.png?size=512',
     browsingFallback: 'Browsing Crunchyroll',
     privacyWatchingText: 'Watching anime',
   );
@@ -34,6 +43,7 @@ enum PreMiDProfile {
     required this.appName,
     required this.clientId,
     required this.brandColorValue,
+    required this.appIconUrl,
     required this.stillLogoUrl,
     required this.nobackLogoUrl,
     required this.animatedLogoUrl,
@@ -45,6 +55,7 @@ enum PreMiDProfile {
   final String appName;
   final String clientId;
   final int brandColorValue;
+  final String appIconUrl;
   final String stillLogoUrl;
   final String nobackLogoUrl;
   final String animatedLogoUrl;
@@ -54,30 +65,22 @@ enum PreMiDProfile {
   static PreMiDProfile fromId(String? raw) =>
       raw == crunchyroll.id ? crunchyroll : netflix;
 
-  /// Selects the PreMiD logo asset URL for the profile.
-  /// [netflixLogoType]: 0 = Animated, 1 = Still, 2 = Still, No Background.
+  /// Selects the brand logo URL used when cover art is disabled or unavailable.
+  /// [netflixLogoType]: 0 = Official Discord icon, 1 = Animated, 2 = Still,
+  /// 3 = Still, no background.
   String logoUrl({int netflixLogoType = 0}) {
-    if (this == crunchyroll) return stillLogoUrl;
+    if (this == crunchyroll) return appIconUrl;
     return switch (netflixLogoType) {
-      1 => stillLogoUrl,
-      2 => nobackLogoUrl,
-      _ => animatedLogoUrl,
+      1 => animatedLogoUrl,
+      2 => stillLogoUrl,
+      3 => nobackLogoUrl,
+      _ => appIconUrl,
     };
   }
 }
 
-/// Shared PreMiD small-image asset URLs (`Assets` enum in `premid`).
-class PreMiDAssets {
-  PreMiDAssets._();
-
-  static const String play = 'https://cdn.rcd.gg/PreMiD/resources/play.png';
-  static const String pause = 'https://cdn.rcd.gg/PreMiD/resources/pause.png';
-  static const String reading =
-      'https://cdn.rcd.gg/PreMiD/resources/reading.png';
-}
-
 /// Playback or browsing snapshot collected from Zangetsu's built-in activity
-/// hooks and forwarded solely to PreMiD.
+/// hooks and forwarded solely via the selected official spoof app ID.
 sealed class PreMiDSnapshot {
   const PreMiDSnapshot();
 }
@@ -112,26 +115,22 @@ class PreMiDBrowsingSnapshot extends PreMiDSnapshot {
   final int startedAtMs;
 }
 
-/// User-facing PreMiD presentation options.
+/// User-facing spoofing presentation options (small image is always omitted).
 class PreMiDOptions {
   const PreMiDOptions({
     this.privacyMode = false,
-    this.usePresenceName = true,
     this.showCover = true,
     this.showBrowsing = true,
     this.showWhenPaused = true,
     this.showTimestamps = true,
-    this.showSmallImages = true,
     this.netflixLogoType = 0,
   });
 
   final bool privacyMode;
-  final bool usePresenceName;
   final bool showCover;
   final bool showBrowsing;
   final bool showWhenPaused;
   final bool showTimestamps;
-  final bool showSmallImages;
   final int netflixLogoType;
 }
 
@@ -144,17 +143,18 @@ String? _clip128(String? value) {
   return '${trimmed.substring(0, 127)}…';
 }
 
-/// Builds a PreMiD-formatted [DiscordActivity] for [snapshot] using [profile].
-///
-/// Resolved `mp:external/...` asset keys are passed via [resolvedLargeImage]
-/// and [resolvedSmallImage]; if null, PreMiD omits that image slot cleanly so
-/// Discord never displays a broken question-mark placeholder.
+/// Builds a [DiscordActivity] matching `roxy-plus-main`'s official app spoof:
+/// - `application_id` is always the official brand ID (`981509069309354054` for
+///   Crunchyroll, `926541425682829352` for Netflix).
+/// - `name` is always the official brand name (`Crunchyroll` / `Netflix`) with
+///   `status_display_type: 0` (Name), so Discord displays the official header
+///   logo and brand identity instead of relegating the brand to small text.
+/// - `smallImage` and `smallText` are always omitted.
 DiscordActivity? buildPreMiDActivity({
   required PreMiDProfile profile,
   required PreMiDSnapshot snapshot,
   required PreMiDOptions options,
   String? resolvedLargeImage,
-  String? resolvedSmallImage,
   DateTime? now,
 }) {
   if (snapshot is PreMiDWatchingSnapshot) {
@@ -165,6 +165,7 @@ DiscordActivity? buildPreMiDActivity({
         applicationId: profile.clientId,
         name: profile.appName,
         type: 3, // Watching
+        statusDisplayType: 0, // Display official brand name as header
         details: profile.privacyWatchingText,
         largeImage: resolvedLargeImage,
         largeText: profile.appName,
@@ -180,39 +181,21 @@ DiscordActivity? buildPreMiDActivity({
           )
         : (startMs: null, endMs: null);
 
-    final episode = _clip128(snapshot.episodeLabel);
     final title = _clip128(snapshot.title) ?? profile.appName;
-
-    final String name;
-    final String? details;
-    final String? state;
-
-    if (options.usePresenceName) {
-      name = title;
-      details = episode ?? 'Watching on ${profile.appName}';
-      state = episode != null ? profile.appName : null;
-    } else {
-      name = profile.appName;
-      details = title;
-      state = episode;
-    }
-
+    final episode = _clip128(snapshot.episodeLabel);
     final largeText = _clip128(
       episode != null ? '$title • $episode' : title,
     );
 
     return DiscordActivity(
       applicationId: profile.clientId,
-      name: name,
+      name: profile.appName,
       type: 3, // Watching
-      details: details,
-      state: state,
+      statusDisplayType: 0, // Display official brand name as header
+      details: title,
+      state: episode ?? (snapshot.playing ? null : 'Paused'),
       largeImage: resolvedLargeImage,
       largeText: largeText,
-      smallImage: options.showSmallImages ? resolvedSmallImage : null,
-      smallText: options.showSmallImages
-          ? (snapshot.playing ? 'Playing' : 'Paused')
-          : null,
       startMs: ts.startMs,
       endMs: ts.endMs,
     );
@@ -226,6 +209,7 @@ DiscordActivity? buildPreMiDActivity({
       applicationId: profile.clientId,
       name: profile.appName,
       type: 3,
+      statusDisplayType: 0,
       details: 'Browsing',
       largeImage: resolvedLargeImage,
       largeText: profile.appName,
@@ -238,24 +222,12 @@ DiscordActivity? buildPreMiDActivity({
     applicationId: profile.clientId,
     name: profile.appName,
     type: 3,
+    statusDisplayType: 0,
     details: title != null ? 'Viewing $title' : profile.browsingFallback,
-    state: title != null ? profile.browsingFallback : null,
     largeImage: resolvedLargeImage,
     largeText: title ?? profile.appName,
-    smallImage: options.showSmallImages ? resolvedSmallImage : null,
-    smallText: options.showSmallImages ? 'Browsing' : null,
     startMs: options.showTimestamps ? browsing.startedAtMs : null,
   );
-}
-
-/// Picks the URL to resolve for `smallImage` for a snapshot.
-String? preMiDSmallImageUrl(PreMiDSnapshot snapshot, PreMiDOptions options) {
-  if (!options.showSmallImages || options.privacyMode) return null;
-  return switch (snapshot) {
-    PreMiDWatchingSnapshot(:final playing) =>
-      playing ? PreMiDAssets.play : PreMiDAssets.pause,
-    PreMiDBrowsingSnapshot() => PreMiDAssets.reading,
-  };
 }
 
 /// Picks the URL to resolve for `largeImage` for a snapshot + profile.

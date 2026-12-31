@@ -62,6 +62,7 @@ import '../sources/aniyomi_repo_tab.dart' show kAniyomiReposBoxName;
 import '../sources/providers_hub_screen.dart';
 import '../sources/source_picker_row_actions.dart';
 import '../sources/zangetsu_sources_screen.dart';
+import '../../core/update/update_service.dart';
 import '../update/update_dialog.dart';
 import 'continue_opening.dart';
 import 'continue_section.dart';
@@ -285,7 +286,7 @@ class _HomeViewState extends State<_HomeView>
     _updateChecked = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      await maybeShowUpdateDialog(context);
+      if (UpdateService.isSupported) await maybeShowUpdateDialog(context);
       if (mounted) await maybeShowCommunitySheet(context);
       if (mounted) await maybeShowAnnouncement(context);
     });

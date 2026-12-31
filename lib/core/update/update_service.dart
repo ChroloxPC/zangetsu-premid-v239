@@ -61,21 +61,26 @@ class UpdateService {
   static const String _skipKey = 'skippedVersion';
   static const String _betaKey = 'betaOptIn';
 
+  /// Custom PreMiD build: freeze app updates and all update prompts so the
+  /// installed build is never replaced by upstream releases. Source/extension
+  /// updates remain enabled.
+  static const bool appUpdatesFrozen = true;
+
   UpdateService({Dio? dio}) : _dio = dio ?? Dio();
 
   final Dio _dio;
 
-  /// Releases are installed as APKs, so only Android can update itself. An
-  /// iPhone would download one it can't open.
+  /// Releases are installed as APKs, so only Android can update itself. Always
+  /// false when [appUpdatesFrozen] is true.
   static bool get isSupported =>
-      defaultTargetPlatform == TargetPlatform.android;
+      !appUpdatesFrozen && defaultTargetPlatform == TargetPlatform.android;
 
   /// Query GitHub for the latest release. Returns an [UpdateInfo] when it is
   /// newer than the installed version (and, when [respectSkip] is true, not the
-  /// version the user chose to skip). Returns null on no-update or any error —
-  /// callers must treat null as "nothing to do" (never throws).
+  /// version the user chose to skip). Returns null immediately when
+  /// [appUpdatesFrozen] is true.
   Future<UpdateInfo?> checkForUpdate({bool respectSkip = false}) async {
-    if (!isSupported) return null;
+    if (appUpdatesFrozen || !isSupported) return null;
     try {
       final beta = await betaOptIn();
       final release = beta
